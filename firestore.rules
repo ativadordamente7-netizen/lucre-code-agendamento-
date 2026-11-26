@@ -1,0 +1,223 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerEmail() {
+      return isVerified() && request.auth.token.email == 'ativadordamente7@gmail.com';
+    }
+
+    function isOwnerUid(uid) {
+      return isOwnerEmail() && request.auth.uid == uid;
+    }
+
+    // Validation Blueprints
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'timezone', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'timezone', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.timezone is string && data.timezone == 'America/Sao_Paulo'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMeeting(data, meetingId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'contactName', 'companyName', 'phone', 'email',
+          'meetingDate', 'startTime', 'endTime', 'meetingType', 'meetingLink',
+          'notes', 'status', 'scheduleVersion', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'contactName', 'companyName', 'phone', 'email',
+          'meetingDate', 'startTime', 'endTime', 'meetingType', 'meetingLink',
+          'notes', 'status', 'scheduleVersion', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == meetingId && isValidId(data.id)
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120
+        && data.companyName is string && data.companyName.size() <= 120
+        && data.phone is string && data.phone.size() <= 32
+        && data.email is string && data.email.size() <= 160
+        && data.meetingDate is string && data.meetingDate.size() == 10 && data.meetingDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.startTime is string && data.startTime.size() == 5 && data.startTime.matches('^([01]\\d|2[0-3]):[0-5]\\d$')
+        && data.endTime is string && data.endTime.size() == 5 && data.endTime.matches('^([01]\\d|2[0-3]):[0-5]\\d$')
+        && data.meetingType is string && data.meetingType in ['Comercial', 'Estratégica', 'Apresentação', 'Mentoria', 'Follow-up', 'Outra']
+        && data.meetingLink is string && data.meetingLink.size() <= 500
+        && data.notes is string && data.notes.size() <= 2000
+        && data.status is string && data.status in ['Agendada', 'Realizada', 'Cancelada', 'Reagendada', 'Não compareceu']
+        && data.scheduleVersion is int && data.scheduleVersion >= 1 && data.scheduleVersion <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationPreferences(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'reminder24h', 'reminder1h', 'reminder30m',
+          'reminder15m', 'reminder5m', 'reminderAtTime', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'reminder24h', 'reminder1h', 'reminder30m',
+          'reminder15m', 'reminder5m', 'reminderAtTime', 'vapidPublicKey', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.reminder24h is bool
+        && data.reminder1h is bool
+        && data.reminder30m is bool
+        && data.reminder15m is bool
+        && data.reminder5m is bool
+        && data.reminderAtTime is bool
+        && (!('vapidPublicKey' in data) || (data.vapidPublicKey is string && data.vapidPublicKey.size() <= 200))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationDevice(data, deviceId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'token', 'deviceName', 'platform', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'token', 'deviceName', 'platform', 'userAgent', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == deviceId && isValidId(data.id)
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.token is string && data.token.size() >= 20 && data.token.size() <= 512
+        && data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 80
+        && data.platform is string && data.platform in ['Mac', 'iPhone', 'Android', 'Desktop', 'Outro']
+        && (!('userAgent' in data) || (data.userAgent is string && data.userAgent.size() <= 300))
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Connection check document (read-only connectivity ping)
+    match /test/connection {
+      allow get: if isVerified();
+    }
+
+    // Users collection (PII strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwnerUid(userId);
+      allow create: if isValidId(userId)
+        && isOwnerUid(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwnerUid(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'timezone', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Meetings collection
+    match /meetings/{meetingId} {
+      allow get: if isValidId(meetingId) && isOwnerEmail() && existing().userId == request.auth.uid;
+      allow list: if isOwnerEmail() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(meetingId)
+        && isOwnerEmail()
+        && isValidMeeting(incoming(), meetingId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(meetingId)
+        && isOwnerEmail()
+        && existing().userId == request.auth.uid
+        && isValidMeeting(incoming(), meetingId)
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().diff(existing()).affectedKeys().hasOnly([
+            'contactName', 'companyName', 'phone', 'email', 'meetingType', 'meetingLink', 'notes', 'updatedAt'
+          ]))
+          ||
+          (incoming().scheduleVersion == existing().scheduleVersion + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'contactName', 'companyName', 'phone', 'email', 'meetingDate', 'startTime', 'endTime',
+              'meetingType', 'meetingLink', 'notes', 'status', 'scheduleVersion', 'updatedAt'
+            ]))
+          ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isValidId(meetingId) && isOwnerEmail() && existing().userId == request.auth.uid;
+    }
+
+    // Notification preferences collection
+    match /notificationPreferences/{userId} {
+      allow get: if isValidId(userId) && isOwnerUid(userId);
+      allow create: if isValidId(userId)
+        && isOwnerUid(userId)
+        && isValidNotificationPreferences(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwnerUid(userId)
+        && isValidNotificationPreferences(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'reminder24h', 'reminder1h', 'reminder30m', 'reminder15m', 'reminder5m', 'reminderAtTime', 'vapidPublicKey', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Notification devices collection
+    match /notificationDevices/{deviceId} {
+      allow get: if isValidId(deviceId) && isOwnerEmail() && existing().userId == request.auth.uid;
+      allow list: if isOwnerEmail() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(deviceId)
+        && isOwnerEmail()
+        && isValidNotificationDevice(incoming(), deviceId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(deviceId)
+        && isOwnerEmail()
+        && existing().userId == request.auth.uid
+        && isValidNotificationDevice(incoming(), deviceId)
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'token', 'deviceName', 'platform', 'userAgent', 'isActive', 'updatedAt'
+        ]);
+      allow delete: if isValidId(deviceId) && isOwnerEmail() && existing().userId == request.auth.uid;
+    }
+
+    // Notification logs collection (read-only for owner; written by Admin SDK Cloud Functions)
+    match /notificationLogs/{logId} {
+      allow get: if isValidId(logId) && isOwnerEmail() && existing().userId == request.auth.uid;
+      allow list: if isOwnerEmail() && resource.data.userId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+  }
+}

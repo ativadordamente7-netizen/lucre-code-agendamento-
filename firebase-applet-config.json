@@ -1,0 +1,12 @@
+{
+  "projectId": "lucrecode-agenda-inteligente",
+  "appId": "1:641398069176:web:e50ac6beefa1eb99b2214d",
+  "apiKey": "AIzaSyA04QdDLWPuJFfOOyELRjge6CFh7EcI29A",
+  "authDomain": "lucrecode-agenda-inteligente.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "lucrecode-agenda-inteligente.firebasestorage.app",
+  "messagingSenderId": "641398069176",
+  "measurementId": "G-CDC9GKEND7",
+  "oAuthClientId": "",
+  "recaptchaSiteKey": ""
+}

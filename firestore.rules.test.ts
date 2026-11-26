@@ -1,0 +1,96 @@
+/**
+ * Security Rules Unit Tests — Lucre Code ("Dirty Dozen" Payloads)
+ * Designed for @firebase/rules-unit-testing with Firestore Emulator.
+ */
+export const DIRTY_DOZEN_SPECS = [
+  {
+    name: '01. Unauthenticated read on meetings',
+    auth: null,
+    operation: 'get',
+    path: 'meetings/meeting_001',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '02. Non-owner verified account creating a meeting',
+    auth: { uid: 'attacker_uid', email: 'other@gmail.com', email_verified: true },
+    operation: 'create',
+    path: 'meetings/meeting_001',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '03. Email spoofing with unverified owner email',
+    auth: { uid: 'spoof_uid', email: 'ativadordamente7@gmail.com', email_verified: false },
+    operation: 'create',
+    path: 'meetings/meeting_001',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '04. Identity spoofing on create (userId mismatch)',
+    auth: { uid: 'owner_uid', email: 'ativadordamente7@gmail.com', email_verified: true },
+    operation: 'create',
+    path: 'meetings/meeting_001',
+    payload: { userId: 'another_uid' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '05. Shadow / ghost field injection on meeting create',
+    auth: { uid: 'owner_uid', email: 'ativadordamente7@gmail.com', email_verified: true },
+    operation: 'create',
+    path: 'meetings/meeting_001',
+    payload: { ghostField: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '06. Resource poisoning via oversized/invalid document ID',
+    auth: { uid: 'owner_uid', email: 'ativadordamente7@gmail.com', email_verified: true },
+    operation: 'create',
+    path: `meetings/${'a'.repeat(200)}`,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '07. Value poisoning via oversized notes (> 2000 chars)',
+    auth: { uid: 'owner_uid', email: 'ativadordamente7@gmail.com', email_verified: true },
+    operation: 'create',
+    path: 'meetings/meeting_001',
+    payload: { notes: 'x'.repeat(2500) },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '08. Invalid date/time format bypassing YYYY-MM-DD / HH:mm',
+    auth: { uid: 'owner_uid', email: 'ativadordamente7@gmail.com', email_verified: true },
+    operation: 'create',
+    path: 'meetings/meeting_001',
+    payload: { meetingDate: '26/11/2026', startTime: '25:99' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '09. Client timestamp forgery on createdAt',
+    auth: { uid: 'owner_uid', email: 'ativadordamente7@gmail.com', email_verified: true },
+    operation: 'create',
+    path: 'meetings/meeting_001',
+    payload: { createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '10. Immutable field tampering on update (userId / createdAt)',
+    auth: { uid: 'owner_uid', email: 'ativadordamente7@gmail.com', email_verified: true },
+    operation: 'update',
+    path: 'meetings/meeting_001',
+    payload: { userId: 'hijacked_uid' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '11. Blanket list query without userId == auth.uid constraint',
+    auth: { uid: 'attacker_uid', email: 'other@gmail.com', email_verified: true },
+    operation: 'list',
+    path: 'meetings',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '12. Client notification log forgery',
+    auth: { uid: 'owner_uid', email: 'ativadordamente7@gmail.com', email_verified: true },
+    operation: 'create',
+    path: 'notificationLogs/forged_log',
+    expected: 'PERMISSION_DENIED',
+  },
+] as const;

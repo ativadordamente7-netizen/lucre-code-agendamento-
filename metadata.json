@@ -1,0 +1,6 @@
+{
+  "name": "LUCRE CODE — Agenda Inteligente",
+  "description": "Plataforma pessoal privada e inteligente para organização e lembretes automáticos de reuniões profissionais.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
